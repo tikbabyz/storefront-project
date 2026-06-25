@@ -1,0 +1,20 @@
+# Python / Django
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+
+# Note: For this specific project submission, we are NOT ignoring db.sqlite3 
+# and media/ so the reviewer can test the seeded data immediately.
+
+# Node / React
+storefront-frontend/node_modules/
+storefront-frontend/dist/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+.agents/

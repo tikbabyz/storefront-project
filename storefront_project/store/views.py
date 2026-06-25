@@ -44,12 +44,17 @@ class ProductViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # ถ้าเป็นการดึงข้อมูลในฐานะ Seller เพื่อจัดการสินค้าตัวเอง (ส่ง query param ?my_products=true มา)
         if self.request.query_params.get('my_products') == 'true' and self.request.user.is_authenticated:
-            return Product.objects.filter(seller=self.request.user).order_by('-created_at')
-        return Product.objects.all().order_by('-created_at')
+            return Product.objects.filter(seller=self.request.user, is_active=True).order_by('-created_at')
+        return Product.objects.filter(is_active=True).order_by('-created_at')
 
     def perform_create(self, serializer):
         # ผูกข้อมูลโดยอัตโนมัติว่าใครเป็นคนสร้างสินค้านี้ (สืบจาก Token ล็อกอิน)
         serializer.save(seller=self.request.user)
+
+    def perform_destroy(self, instance):
+        # แทนที่จะลบทิ้ง เราจะเปลี่ยน is_active เป็น False (Soft Delete)
+        instance.is_active = False
+        instance.save()
 
 # 4. API สำหรับการสั่งซื้อและระบบตัดสต็อกสินค้า (Checkout & Inventory Management)
 class CheckoutView(APIView):
@@ -111,3 +116,26 @@ class CheckoutView(APIView):
         # ส่งข้อมูลผลลัพธ์การสั่งซื้อกลับไปให้หน้าบ้าน
         serializer = OrderSerializer(order)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+# 5. API สำหรับดึงประวัติการสั่งซื้อ (Buyer)
+class BuyerOrderHistoryView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'Buyer':
+            return Response({"error": "Only buyers can view order history."}, status=status.HTTP_403_FORBIDDEN)
+        orders = Order.objects.filter(buyer=request.user).order_by('-created_at')
+        serializer = OrderSerializer(orders, many=True)
+        return Response(serializer.data)
+
+# 6. API สำหรับดึงประวัติการขาย (Seller)
+class SellerSalesHistoryView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'Seller':
+            return Response({"error": "Only sellers can view sales history."}, status=status.HTTP_403_FORBIDDEN)
+        items = OrderItem.objects.filter(product__seller=request.user).order_by('-order__created_at')
+        from .serializers import OrderItemSerializer
+        serializer = OrderItemSerializer(items, many=True)
+        return Response(serializer.data)

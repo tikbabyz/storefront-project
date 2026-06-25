@@ -6,10 +6,27 @@ import { Modal } from './Modal';
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
 
+export interface OrderItemType {
+  id: number;
+  product: number;
+  product_title: string;
+  quantity: number;
+  price_at_purchase: string;
+}
+
+export interface OrderType {
+  id: number;
+  total_amount: string;
+  created_at: string;
+  items: OrderItemType[];
+}
+
 export const BuyerDashboard = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<{product: Product, quantity: number}[]>([]);
+  const [activeTab, setActiveTab] = useState<'marketplace' | 'history'>('marketplace');
+  const [orders, setOrders] = useState<OrderType[]>([]);
   const auth = useContext(AuthContext);
   
   const [modalState, setModalState] = useState<{isOpen: boolean, title: string, message: string, type: 'info'|'success'|'danger'}>({
@@ -31,6 +48,22 @@ export const BuyerDashboard = () => {
     };
     fetchProducts();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'history') {
+      const fetchOrders = async () => {
+        try {
+          const response = await axios.get<OrderType[]>(`${API_BASE_URL}/orders/history/`, {
+            headers: { Authorization: `Bearer ${auth?.token}` }
+          });
+          setOrders(response.data);
+        } catch (error) {
+          console.error('Error fetching orders:', error);
+        }
+      };
+      fetchOrders();
+    }
+  }, [activeTab, auth?.token]);
 
   const addToCart = (product: Product) => {
     setCart(prev => {
@@ -87,10 +120,29 @@ export const BuyerDashboard = () => {
   return (
     <div className="animate-fade-in" style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '30px', alignItems: 'start' }}>
       
-      {/* Products Section */}
+      {/* Main Content Section */}
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h2 style={{ fontSize: '2rem', color: 'var(--text-primary)' }}>Marketplace</h2>
+        <div style={{ display: 'flex', gap: '15px', marginBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '15px' }}>
+          <button 
+            onClick={() => setActiveTab('marketplace')} 
+            className={`btn ${activeTab === 'marketplace' ? 'btn-primary' : ''}`}
+            style={{ background: activeTab === 'marketplace' ? '' : 'transparent', color: activeTab === 'marketplace' ? '#fff' : 'var(--text-secondary)' }}
+          >
+            Marketplace
+          </button>
+          <button 
+            onClick={() => setActiveTab('history')} 
+            className={`btn ${activeTab === 'history' ? 'btn-primary' : ''}`}
+            style={{ background: activeTab === 'history' ? '' : 'transparent', color: activeTab === 'history' ? '#fff' : 'var(--text-secondary)' }}
+          >
+            Order History
+          </button>
+        </div>
+
+        {activeTab === 'marketplace' ? (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h2 style={{ fontSize: '2rem', color: 'var(--text-primary)' }}>Marketplace</h2>
           <input 
             type="text" 
             placeholder="Search products..." 
@@ -149,6 +201,39 @@ export const BuyerDashboard = () => {
             </div>
           )}
         </div>
+        </>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <h2 style={{ fontSize: '2rem', color: 'var(--text-primary)', marginBottom: '10px' }}>Your Purchase History</h2>
+            {orders.length === 0 ? (
+              <div className="glass-panel" style={{ textAlign: 'center', padding: '50px', color: 'var(--text-secondary)' }}>
+                You haven't made any purchases yet.
+              </div>
+            ) : (
+              orders.map(order => (
+                <div key={order.id} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      Order ID: <strong>#{order.id}</strong> <br/>
+                      <span style={{ fontSize: '0.85rem' }}>{new Date(order.created_at).toLocaleString()}</span>
+                    </span>
+                    <span style={{ color: 'var(--primary-color)', fontSize: '1.2rem', fontWeight: 'bold' }}>
+                      Total: ${order.total_amount}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gap: '10px' }}>
+                    {order.items.map(item => (
+                      <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '8px' }}>
+                        <span>{item.product_title} <span style={{ color: 'var(--text-secondary)' }}>x{item.quantity}</span></span>
+                        <span>${item.price_at_purchase}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* Cart Sidebar */}

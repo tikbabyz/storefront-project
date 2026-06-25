@@ -4,6 +4,15 @@ import { Modal } from './Modal';
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
 
+export interface SalesItemType {
+  id: number;
+  product_title: string;
+  quantity: number;
+  price_at_purchase: string;
+  buyer_username: string;
+  created_at: string;
+}
+
 export interface Product {
   id: number;
   title: string;
@@ -23,6 +32,8 @@ export const SellerDashboard = () => {
   const [image, setImage] = useState<File | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [isFormVisible, setIsFormVisible] = useState(false);
+  const [activeTab, setActiveTab] = useState<'inventory' | 'history'>('inventory');
+  const [sales, setSales] = useState<SalesItemType[]>([]);
 
   const [modalState, setModalState] = useState<{
     isOpen: boolean; title: string; message: string; type: 'info'|'success'|'danger'|'confirm'; onConfirm?: () => void
@@ -46,6 +57,23 @@ export const SellerDashboard = () => {
       console.error('Error fetching products:', error);
     }
   };
+
+  useEffect(() => {
+    if (activeTab === 'history') {
+      const fetchSales = async () => {
+        try {
+          const token = localStorage.getItem('token');
+          const response = await axios.get<SalesItemType[]>(`${API_BASE_URL}/sales/history/`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          setSales(response.data);
+        } catch (error) {
+          console.error('Error fetching sales:', error);
+        }
+      };
+      fetchSales();
+    }
+  }, [activeTab]);
 
   const handleEditClick = (product: Product) => {
     setEditingId(product.id);
@@ -114,17 +142,36 @@ export const SellerDashboard = () => {
 
   return (
     <div className="animate-fade-in">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-        <div>
-          <h2 style={{ fontSize: '2rem', color: 'var(--text-primary)' }}>Seller Dashboard</h2>
-          <p style={{ color: 'var(--text-secondary)' }}>Manage your inventory and product listings.</p>
-        </div>
-        {!isFormVisible && (
-          <button onClick={() => setIsFormVisible(true)} className="btn btn-primary">
-            + Add New Product
-          </button>
-        )}
+      <div style={{ display: 'flex', gap: '15px', marginBottom: '30px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '15px' }}>
+        <button 
+          onClick={() => setActiveTab('inventory')} 
+          className={`btn ${activeTab === 'inventory' ? 'btn-primary' : ''}`}
+          style={{ background: activeTab === 'inventory' ? '' : 'transparent', color: activeTab === 'inventory' ? '#fff' : 'var(--text-secondary)' }}
+        >
+          Inventory Management
+        </button>
+        <button 
+          onClick={() => setActiveTab('history')} 
+          className={`btn ${activeTab === 'history' ? 'btn-primary' : ''}`}
+          style={{ background: activeTab === 'history' ? '' : 'transparent', color: activeTab === 'history' ? '#fff' : 'var(--text-secondary)' }}
+        >
+          Sales History
+        </button>
       </div>
+
+      {activeTab === 'inventory' ? (
+        <>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
+            <div>
+              <h2 style={{ fontSize: '2rem', color: 'var(--text-primary)' }}>Seller Dashboard</h2>
+              <p style={{ color: 'var(--text-secondary)' }}>Manage your inventory and product listings.</p>
+            </div>
+            {!isFormVisible && (
+              <button onClick={() => setIsFormVisible(true)} className="btn btn-primary">
+                + Add New Product
+              </button>
+            )}
+          </div>
 
       {isFormVisible && (
         <div className="glass-panel animate-slide-up" style={{ marginBottom: '40px', maxWidth: '600px', margin: '0 auto 40px' }}>
@@ -212,6 +259,56 @@ export const SellerDashboard = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+      </>
+      ) : (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '20px' }}>
+            <div>
+              <h2 style={{ fontSize: '2rem', color: 'var(--text-primary)' }}>Sales History</h2>
+              <p style={{ color: 'var(--text-secondary)' }}>Track all your completed orders.</p>
+            </div>
+            <div className="glass-panel" style={{ padding: '15px 25px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Total Revenue</span>
+              <span style={{ color: 'var(--success-color)', fontSize: '1.8rem', fontWeight: 'bold' }}>
+                ${sales.reduce((acc, item) => acc + (parseFloat(item.price_at_purchase) * item.quantity), 0).toFixed(2)}
+              </span>
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ padding: '0', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ background: 'rgba(0,0,0,0.2)' }}>
+                  <th style={{ padding: '15px', color: 'var(--text-secondary)', fontWeight: '600' }}>Date</th>
+                  <th style={{ padding: '15px', color: 'var(--text-secondary)', fontWeight: '600' }}>Product</th>
+                  <th style={{ padding: '15px', color: 'var(--text-secondary)', fontWeight: '600' }}>Buyer</th>
+                  <th style={{ padding: '15px', color: 'var(--text-secondary)', fontWeight: '600' }}>Qty</th>
+                  <th style={{ padding: '15px', color: 'var(--text-secondary)', fontWeight: '600' }}>Price</th>
+                  <th style={{ padding: '15px', color: 'var(--text-secondary)', fontWeight: '600' }}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sales.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '30px', textAlign: 'center', color: 'var(--text-secondary)' }}>No sales recorded yet.</td>
+                  </tr>
+                ) : (
+                  sales.map(item => (
+                    <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <td style={{ padding: '15px' }}>{new Date(item.created_at).toLocaleString()}</td>
+                      <td style={{ padding: '15px', fontWeight: '500' }}>{item.product_title}</td>
+                      <td style={{ padding: '15px' }}><span className="badge badge-success">{item.buyer_username}</span></td>
+                      <td style={{ padding: '15px' }}>{item.quantity}</td>
+                      <td style={{ padding: '15px' }}>${item.price_at_purchase}</td>
+                      <td style={{ padding: '15px', color: 'var(--primary-color)', fontWeight: 'bold' }}>${(parseFloat(item.price_at_purchase) * item.quantity).toFixed(2)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

@@ -36,10 +36,12 @@ class ProductSerializer(serializers.ModelSerializer):
 # 4. ตัวแปลงข้อมูลสำหรับแสดงรายการสินค้าที่ถูกซื้อใน Order
 class OrderItemSerializer(serializers.ModelSerializer):
     product_title = serializers.CharField(source='product.title', read_only=True)
+    buyer_username = serializers.CharField(source='order.buyer.username', read_only=True)
+    created_at = serializers.DateTimeField(source='order.created_at', read_only=True)
 
     class Meta:
         model = OrderItem
-        fields = ['id', 'product', 'product_title', 'quantity', 'price_at_purchase']
+        fields = ['id', 'product', 'product_title', 'quantity', 'price_at_purchase', 'buyer_username', 'created_at']
 
 # 5. ตัวแปลงข้อมูลสำหรับใบสั่งซื้อ (Orders)
 class OrderSerializer(serializers.ModelSerializer):

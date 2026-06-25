@@ -29,6 +29,7 @@ class Product(models.Model):
     stock_quantity = models.IntegerField(default=0, validators=[MinValueValidator(0)])
     image = models.ImageField(upload_to='products/', blank=True, null=True) # ใช้ upload_to เรียบร้อยครับ
     seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name='products')
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
